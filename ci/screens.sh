@@ -55,12 +55,12 @@ tap_text "^Hide$" 10e_hide; sleep 1
 shot 10f_lock_hidden 1
 tap_text "^Show$" 10g_show; sleep 1
 tap_text "^Done$" 10h_done; sleep 1
-start --es tab lock
+start --es tab lock --es lockmode live
+shot 10h3_lock_live 3
 swipe_up
-tap_text "(?i)^Live photo with 3D$" 10h2_live; sleep 2
-shot 10h3_lock_live 2
 tap_text "(?i)^3D effect$" 10h4_3d; sleep 2
 shot 10h5_lock_3d 2
+swipe_up; shot 10h6_lock_3d_more 1
 tap_text "(?i)^Text . widgets$" 10i_text; sleep 1
 shot 10j_lock_text 2
 swipe_up; shot 10k_lock_text_more 1
@@ -70,6 +70,7 @@ swipe_up; swipe_up; shot 12_themes_bottom
 start --es tab settings
 shot 13_settings
 swipe_up; shot 14_settings_more
+swipe_up; swipe_up; shot 14b_settings_bottom 1
 start --es tab themes --es palette sunset --es mode dark
 shot 15_themes_dark_sunset
 start --es tab home --es palette aqua --es mode dark
