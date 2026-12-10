@@ -128,7 +128,7 @@ object LockChanger {
         PhotoMath.place(m, src.width, src.height, w.toFloat(), h.toFloat(), crop, fit)
         canvas.drawBitmap(src, m, paint)
         src.recycle()
-        val items = Widgets.load(Target.LOCK)
+        val items = Widgets.load(Target.LOCK).filter { it.type in Widgets.LOCK_STILL }
         if (items.any { it.on }) {
             WidgetRenderer.draw(canvas, w, h, items, WidgetDataSource.read(context), Store.bool(Keys.WIDGET_SHADOW, true))
         }

@@ -212,16 +212,16 @@ fun CustomIntervalDialog(current: Int, allowZero: Boolean, onSave: (Int) -> Unit
 // ---------------- 3D ----------------
 
 @Composable
-private fun ThreeDSection() {
+fun ThreeDSection(target: String = Target.HOME) {
     val context = LocalContext.current
     val save = rememberSaver()
     Store.tick.intValue
-    val on = Store.gyroOn()
-    val intensity = Store.gyroIntensity()
-    val smooth = Store.gyroSmooth()
-    val style = Store.gyroStyle()
+    val on = Store.gyroOn(target)
+    val intensity = Store.gyroIntensity(target)
+    val smooth = Store.gyroSmooth(target)
+    val style = Store.gyroStyle(target)
     var preview by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { preview = withContext(Dispatchers.IO) { PhotoLists.current(context, Target.HOME) } }
+    LaunchedEffect(Unit) { preview = withContext(Dispatchers.IO) { PhotoLists.current(context, target) } }
 
     // Live preview using the same motion as the wallpaper.
     var tx by remember { mutableFloatStateOf(0f) }
@@ -234,7 +234,7 @@ private fun ThreeDSection() {
     LaunchedEffect(on) {
         while (on) {
             withFrameNanos { }
-            tracker.step(Store.gyroSmooth())
+            tracker.step(Store.gyroSmooth(target))
             tx = tracker.x
             ty = tracker.y
         }
@@ -292,17 +292,17 @@ private fun ThreeDSection() {
             )
         }
         SettingCard(Modifier.padding(top = 12.dp)) {
-            SwitchRow("3D gyro effect", "Stops when the screen is off or when you pause everything.", on) { v ->
-                save(if (v) "3D effect on" else "3D effect off") { Store.edit { putBoolean(Keys.GYRO, v) } }
+            SwitchRow(if (target == Target.LOCK) "3D gyro effect on the lock screen" else "3D gyro effect", "Stops when the screen is off or when you pause everything.", on) { v ->
+                save(if (v) "3D effect on" else "3D effect off") { Store.edit { putBoolean(Keys.gyro(target), v) } }
             }
             SliderRow("Depth", levelLabel(intensity), intensity, 0f..1f, onChange = { v ->
-                Store.edit { putFloat(Keys.GYRO_INTENSITY, v) }
-            }, onDone = { save("3D depth: ${levelLabel(Store.gyroIntensity()).lowercase()}") {} }, enabled = on)
+                Store.edit { putFloat(Keys.gyroIntensity(target), v) }
+            }, onDone = { save("3D depth: ${levelLabel(Store.gyroIntensity(target)).lowercase()}") {} }, enabled = on)
             SliderRow("Smoothness", levelLabel(smooth), smooth, 0f..1f, onChange = { v ->
-                Store.edit { putFloat(Keys.GYRO_SMOOTH, v) }
-            }, onDone = { save("Smoothness: ${levelLabel(Store.gyroSmooth()).lowercase()}") {} }, enabled = on)
+                Store.edit { putFloat(Keys.gyroSmooth(target), v) }
+            }, onDone = { save("Smoothness: ${levelLabel(Store.gyroSmooth(target)).lowercase()}") {} }, enabled = on)
             ChoiceRow("Style", listOf("tilt" to "3D tilt", "shift" to "Shift", "zoom" to "Zoom"), style) { v ->
-                save("3D style: ${if (v == "tilt") "3D tilt" else v}") { Store.edit { putString(Keys.GYRO_STYLE, v) } }
+                save("3D style: ${if (v == "tilt") "3D tilt" else v}") { Store.edit { putString(Keys.gyroStyle(target), v) } }
             }
         }
         PressButton(

@@ -76,8 +76,10 @@ fun WidgetsEditor(target: String = Target.HOME) {
     val context = LocalContext.current
     val save = rememberSaver()
     Store.tick.intValue
-    val items = Widgets.load(target)
     val lockSide = target == Target.LOCK
+    val liveLock = lockSide && Store.lockMode() == "live"
+    val allowed = Widgets.typesFor(target, liveLock)
+    val items = Widgets.load(target).filter { it.type in allowed }
     val screen = remember { PhotoMath.screenSize(context) }
 
     // Background for the preview: the photo that is showing right now.
@@ -96,7 +98,9 @@ fun WidgetsEditor(target: String = Target.HOME) {
 
     Column {
         Text(
-            if (lockSide) {
+            if (liveLock) {
+                "Shown on your live lock screen. Your phone's own clock stays too (the faint clock in the preview), so keep these clear of it."
+            } else if (lockSide) {
                 "Your text and the date are drawn onto the lock screen picture. Your phone's own clock stays where Android puts it (the faint clock in the preview), so keep the text clear of it."
             } else {
                 "Shown on your Home screen wallpaper."
@@ -147,7 +151,7 @@ fun WidgetsEditor(target: String = Target.HOME) {
             }
         }
 
-        if (lockSide) {
+        if (lockSide && !liveLock) {
             PressButton(
                 "Apply to lock screen now",
                 onClick = {

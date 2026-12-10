@@ -136,6 +136,39 @@ fun SettingsScreen() {
         SectionLabel("Wallpaper check")
         WallpaperCheck()
 
+        SectionLabel("Touch feedback")
+        SettingCard {
+            val view = androidx.compose.ui.platform.LocalView.current
+            SwitchRow("Vibrate on tap", "A buzz when you press buttons and switches", Store.haptics()) { v ->
+                Store.edit { putBoolean(Keys.HAPTICS, v) }
+                if (v) Haptics.confirm(view)
+                save(if (v) "Vibration on" else "Vibration off") {}
+            }
+            if (Store.haptics()) {
+                ChoiceRow(
+                    "Strength",
+                    listOf("light" to "Light", "medium" to "Medium", "strong" to "Strong"),
+                    Store.hapticStrength(),
+                ) { v ->
+                    Store.edit { putString(Keys.HAPTIC_STRENGTH, v) }
+                    Haptics.tap(view)
+                    save("Vibration: $v") {}
+                }
+            }
+            SwitchRow("3D buttons", "Buttons look raised and sink when pressed", Store.press3d()) { v ->
+                save(if (v) "3D buttons on" else "Flat buttons") { Store.edit { putBoolean(Keys.PRESS_3D, v) } }
+            }
+            PressButton(
+                "Try it",
+                onClick = { snack("Pressed") },
+                style = BtnStyle.Tonal,
+                height = 44,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+            )
+        }
+
         SectionLabel("App updates")
         SettingCard {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -278,10 +311,11 @@ private fun ActiveSummary() {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 8.dp))
         Text("Lock screen", style = MaterialTheme.typography.titleSmall)
         SummaryLine("Showing", when (lock) {
-            "slideshow" -> "Slideshow ($lockCount photos)"
-            else -> if (Store.lockMode() == "slideshow") "Slideshow (not started)" else "Not set"
+            "slideshow" -> "Still photos ($lockCount)"
+            "live" -> "Live 3D ($lockCount photos)"
+            else -> if (Store.lockMode() != "off") "Chosen, not running yet" else "Not set"
         })
-        if (Store.lockMode() == "slideshow") {
+        if (Store.lockMode() != "off") {
             SummaryLine("Changes", if (Store.interval(Target.LOCK) <= 0) "every lock" else "every ${intervalLabel(Store.interval(Target.LOCK))}")
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 8.dp))

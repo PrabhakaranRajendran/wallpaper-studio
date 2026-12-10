@@ -69,7 +69,7 @@ fun HomeScreen(onOpen: (AppTab) -> Unit) {
     val resumed = resumeTick()
     val snack = LocalSnack.current
     val homeOn = screenStatus(context, lock = false) == "photos"
-    val lockOn = screenStatus(context, lock = true) == "slideshow"
+    val lockOn = screenStatus(context, lock = true) != null
     val reason = Battery.stopReason(context)
     val paused = Store.paused()
     var overview by remember { mutableStateOf(Overview(null, null, 0, 0, loaded = false)) }
@@ -156,12 +156,13 @@ fun HomeScreen(onOpen: (AppTab) -> Unit) {
             photo = overview.lockPhoto,
             on = lockOn,
             onLabel = "On",
-            offLabel = if (Store.lockMode() == "slideshow") "Waiting for first photo" else "Off",
+            offLabel = when (Store.lockMode()) { "slideshow" -> "Waiting for first photo"; "live" -> "Live 3D not on lock screen yet"; else -> "Off" },
             lines = listOf(
                 "${overview.lockCount} photos · " + intervalLockLine(),
                 listOfNotNull(
-                    if (Widgets.anyOn(Target.LOCK)) "text & date" else null,
-                ).joinToString(" · ").ifEmpty { "No text on the picture" },
+                    if (Store.lockMode() == "live") "Live" + if (Store.gyroOn(Target.LOCK)) " 3D tilt" else "" else null,
+                    if (Widgets.anyOn(Target.LOCK)) "text & widgets" else null,
+                ).joinToString(" · ").ifEmpty { "Still photo, no text" },
             ),
             primary = if (lockOn) "Next photo" else "Set up",
             onPrimary = {
@@ -179,7 +180,7 @@ fun HomeScreen(onOpen: (AppTab) -> Unit) {
         // 4. What to fix, if anything
         val tips = buildList {
             if (overview.loaded && overview.homeCount < 2) add("Home screen has ${overview.homeCount} photo${if (overview.homeCount == 1) "" else "s"}. Add at least 2 so it can change." to AppTab.Wallpaper)
-            if (overview.loaded && Store.lockMode() == "slideshow" && overview.lockCount < 2) add("Lock screen has ${overview.lockCount} photo${if (overview.lockCount == 1) "" else "s"}. Add at least 2 so it can change." to AppTab.Lock)
+            if (overview.loaded && Store.lockMode() != "off" && overview.lockCount < 2) add("Lock screen has ${overview.lockCount} photo${if (overview.lockCount == 1) "" else "s"}. Add at least 2 so it can change." to AppTab.Lock)
         }
         tips.forEach { (text, tab) ->
             Row(
@@ -200,7 +201,7 @@ fun HomeScreen(onOpen: (AppTab) -> Unit) {
 }
 
 private fun intervalLockLine(): String {
-    if (Store.lockMode() != "slideshow") return "slideshow is off"
+    if (Store.lockMode() == "off") return "off"
     val every = Store.interval(Target.LOCK)
     return if (every <= 0) "new photo every lock" else "changes every ${intervalLabel(every)}"
 }

@@ -77,29 +77,63 @@ import java.io.File
 /** Shows a short "Saved" style message at the bottom of the screen. */
 val LocalSnack = staticCompositionLocalOf<(String) -> Unit> { {} }
 
-/** A light vibration for taps (can be turned off in Themes). */
+/** A vibration for taps. Strength and on/off are in Settings. */
 @Composable
 fun rememberTap(): () -> Unit {
     val view = LocalView.current
-    return remember(view) {
-        {
-            if (Store.haptics()) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        }
-    }
+    return remember(view) { { Haptics.tap(view) } }
 }
 
 /** A firmer vibration for saving or applying something. */
 @Composable
 fun rememberConfirmTap(): () -> Unit {
     val view = LocalView.current
-    return remember(view) {
-        {
-            if (Store.haptics()) {
-                val c = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
-                view.performHapticFeedback(c)
+    return remember(view) { { Haptics.confirm(view) } }
+}
+
+/**
+ * Vibration for button presses. It uses the phone's vibration motor directly, so it works even when
+ * Android's own "touch feedback" is switched off, and it follows the strength chosen in Settings.
+ */
+object Haptics {
+    private fun vibrator(context: Context): android.os.Vibrator? =
+        if (Build.VERSION.SDK_INT >= 31) {
+            context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+        }
+
+    private fun play(view: android.view.View, confirm: Boolean) {
+        if (!Store.haptics()) return
+        val strength = Store.hapticStrength()
+        val v = vibrator(view.context)
+        if (v != null && v.hasVibrator()) {
+            try {
+                val effect = when {
+                    Build.VERSION.SDK_INT >= 29 -> {
+                        val id = when (strength) {
+                            "light" -> if (confirm) android.os.VibrationEffect.EFFECT_CLICK else android.os.VibrationEffect.EFFECT_TICK
+                            "strong" -> android.os.VibrationEffect.EFFECT_HEAVY_CLICK
+                            else -> if (confirm) android.os.VibrationEffect.EFFECT_HEAVY_CLICK else android.os.VibrationEffect.EFFECT_CLICK
+                        }
+                        android.os.VibrationEffect.createPredefined(id)
+                    }
+                    else -> android.os.VibrationEffect.createOneShot(if (confirm) 40L else 20L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                }
+                v.vibrate(effect)
+                return
+            } catch (_: Exception) {
             }
         }
+        view.performHapticFeedback(
+            if (confirm && Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY,
+            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
+        )
     }
+
+    fun tap(view: android.view.View) = play(view, false)
+    fun confirm(view: android.view.View) = play(view, true)
 }
 
 /** Saves a setting, vibrates and shows a pop-up so it's clear the change was kept. */
@@ -459,6 +493,7 @@ fun screenStatus(context: Context, lock: Boolean): String? {
     if (lock && Store.lockMode() == "slideshow" && Store.long(Keys.last(com.prabhu.wallpaperstudio.data.Target.LOCK), 0L) > 0L) {
         return "slideshow"
     }
+    if (lock && Store.lockMode() == "live" && Store.bool(Keys.ACTIVE_PHOTO_LOCK, false)) return "live"
     if (lock) return null
     if (!Store.bool(Keys.ACTIVE_PHOTO_HOME, false)) return null
     val info = try {
@@ -471,8 +506,8 @@ fun screenStatus(context: Context, lock: Boolean): String? {
 }
 
 /** Opens Android's "Set wallpaper" screen for our live photo wallpaper. Returns false if it is already set. */
-fun applyWallpaper(context: Context): Boolean {
-    if (screenStatus(context, lock = false) == "photos") return false
+fun applyWallpaper(context: Context, force: Boolean = false): Boolean {
+    if (!force && screenStatus(context, lock = false) == "photos") return false
     val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
         .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, PhotoWallpaperService::class.java))
     try {

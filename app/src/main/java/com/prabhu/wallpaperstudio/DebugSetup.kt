@@ -52,6 +52,7 @@ object DebugSetup {
         }
         intent.getStringExtra("palette")?.let { p -> Store.edit { putString(Keys.PALETTE, p) } }
         intent.getStringExtra("mode")?.let { m -> Store.edit { putString(Keys.THEME, m) } }
+        intent.getStringExtra("lockmode")?.let { m -> Store.edit { putString(Keys.LOCK_MODE, m) } }
         intent.getStringExtra("gyro")?.let { g -> Store.edit { putBoolean(Keys.GYRO, g == "on") } }
         intent.getStringExtra("only")?.let { part ->
             // Show only the Home photos whose name contains [part] ("all" shows all).

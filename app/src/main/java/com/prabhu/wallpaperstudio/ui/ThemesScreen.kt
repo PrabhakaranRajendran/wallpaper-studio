@@ -97,10 +97,12 @@ fun ThemesScreen() {
             SwitchRow("3D buttons", "Buttons look raised and sink when pressed", Store.press3d()) { v ->
                 save(if (v) "3D buttons on" else "Flat buttons") { Store.edit { putBoolean(Keys.PRESS_3D, v) } }
             }
-            SwitchRow("Vibrate on tap", "A light buzz when you press buttons and switches", Store.haptics()) { v ->
-                Store.edit { putBoolean(Keys.HAPTICS, v) }
-                save(if (v) "Vibration on" else "Vibration off") {}
-            }
+            Text(
+                "Vibration on tap is in Settings › Touch feedback.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
         }
         Text("Try them:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
         val snack = LocalSnack.current

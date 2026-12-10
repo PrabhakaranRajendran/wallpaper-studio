@@ -55,7 +55,13 @@ tap_text "^Hide$" 10e_hide; sleep 1
 shot 10f_lock_hidden 1
 tap_text "^Show$" 10g_show; sleep 1
 tap_text "^Done$" 10h_done; sleep 1
-tap_text "(?i)^Text . date$" 10i_text; sleep 1
+start --es tab lock
+swipe_up
+tap_text "(?i)^Live photo with 3D$" 10h2_live; sleep 2
+shot 10h3_lock_live 2
+tap_text "(?i)^3D effect$" 10h4_3d; sleep 2
+shot 10h5_lock_3d 2
+tap_text "(?i)^Text . widgets$" 10i_text; sleep 1
 shot 10j_lock_text 2
 swipe_up; shot 10k_lock_text_more 1
 start --es tab themes

@@ -78,6 +78,13 @@ class PhotoRenderer(
     private var loadGeneration = 0
     private var failedInARow = 0
 
+    /** The Home album and settings, or the Lock ones when this copy of the wallpaper is only on the lock screen. */
+    private val target: String
+        get() {
+            val f = flags()
+            return if (f and WallpaperManager.FLAG_LOCK != 0 && f and WallpaperManager.FLAG_SYSTEM == 0) Target.LOCK else Target.HOME
+        }
+
     // Cached settings
     private var transition = "fade"
     private var fit = "fill"
@@ -128,13 +135,14 @@ class PhotoRenderer(
                 }
                 Intent.ACTION_SCREEN_OFF -> {
                     locked = true
+                    if (target == Target.LOCK && Store.interval(Target.LOCK) <= 0 && live && !Battery.stopAll(context)) advance("screen off")
                     if (Store.lockMode() == "slideshow" && !Battery.stopAll(context) && LockChanger.isDue()) {
                         LockChanger.changeAsync(context, "screen off")
                     }
                 }
                 Intent.ACTION_USER_PRESENT -> {
                     locked = false
-                    if (Store.bool(Keys.HOME_ON_UNLOCK, false) && !paused) advance("unlock")
+                    if (target == Target.HOME && Store.bool(Keys.HOME_ON_UNLOCK, false) && !paused) advance("unlock")
                     drawFrame()
                 }
             }
@@ -229,13 +237,13 @@ class PhotoRenderer(
 
     private fun readSettings() {
         transition = Store.transition()
-        fit = Store.fit(Target.HOME)
-        gyroOn = Store.gyroOn()
-        intensity = Store.gyroIntensity()
-        smooth = Store.gyroSmooth()
-        style = Store.gyroStyle()
+        fit = Store.fit(target)
+        gyroOn = Store.gyroOn(target)
+        intensity = Store.gyroIntensity(target)
+        smooth = Store.gyroSmooth(target)
+        style = Store.gyroStyle(target)
         paused = Battery.stopAll(context)
-        widgets = Widgets.load()
+        widgets = Widgets.load(target)
         widgetsOn = widgets.any { it.on }
         shadow = Store.bool(Keys.WIDGET_SHADOW, true)
     }
@@ -244,20 +252,20 @@ class PhotoRenderer(
         if (key == Keys.ENGINE_LOG) return
         readSettings()
         when (key) {
-            Keys.index(Target.HOME), Keys.folders(Target.HOME), Keys.hidden(Target.HOME) -> {
-                if (key != Keys.index(Target.HOME)) PhotoLists.invalidate()
+            Keys.index(target), Keys.folders(target), Keys.hidden(target) -> {
+                if (key != Keys.index(target)) PhotoLists.invalidate()
                 loadCurrent(force = false)
             }
             Keys.CROPS -> refreshCrop()
-            Keys.fit(Target.HOME), Keys.WIDGET_SHADOW, Keys.WEATHER_TEXT -> drawFrame()
-            Keys.widgets(Target.HOME) -> {
+            Keys.fit(target), Keys.WIDGET_SHADOW, Keys.WEATHER_TEXT -> drawFrame()
+            Keys.widgets(target) -> {
                 refreshWidgetData()
                 drawFrame()
                 scheduleMinute()
             }
-            Keys.interval(Target.HOME), Keys.last(Target.HOME) -> scheduleTimer()
-            Keys.change(Target.HOME) -> if (live) advance("Change now")
-            Keys.GYRO, Keys.GYRO_INTENSITY, Keys.GYRO_SMOOTH, Keys.GYRO_STYLE,
+            Keys.interval(target), Keys.last(target) -> scheduleTimer()
+            Keys.change(target) -> if (live) advance("Change now")
+            Keys.gyro(target), Keys.gyroIntensity(target), Keys.gyroSmooth(target), Keys.gyroStyle(target),
             Keys.PAUSED, Keys.BAT_STOP_ON, Keys.BAT_STOP_LEVEL, Keys.BAT_SAVER_STOP -> {
                 scheduleTimer()
                 batteryBlocked = Battery.blocks3d(context)
@@ -281,15 +289,18 @@ class PhotoRenderer(
 
     // ---------- rotation timer ----------
 
-    private fun intervalMs() = Store.interval(Target.HOME).coerceAtLeast(1) * 60_000L
+    /** On the lock screen, "every lock" (0) changes the photo when the screen turns off, not on a timer. */
+    private fun timerOff() = target == Target.LOCK && Store.interval(Target.LOCK) <= 0
+
+    private fun intervalMs() = Store.interval(target).coerceAtLeast(1) * 60_000L
 
     private fun dueForChange() =
-        System.currentTimeMillis() - Store.long(Keys.last(Target.HOME), 0L) >= intervalMs()
+        System.currentTimeMillis() - Store.long(Keys.last(target), 0L) >= intervalMs()
 
     private fun scheduleTimer() {
         handler.removeCallbacks(changeRunnable)
-        if (!live || paused || !visible) return
-        val last = Store.long(Keys.last(Target.HOME), 0L)
+        if (!live || paused || !visible || timerOff()) return
+        val last = Store.long(Keys.last(target), 0L)
         val delay = (last + intervalMs() - System.currentTimeMillis()).coerceIn(1_000L, intervalMs())
         handler.postDelayed(changeRunnable, delay)
     }
@@ -297,13 +308,13 @@ class PhotoRenderer(
     private fun advance(reason: String) {
         val now = System.currentTimeMillis()
         // Avoid double changes when two copies of the wallpaper react at once.
-        if (now - Store.long(Keys.last(Target.HOME), 0L) < 1_500L) return
-        val shuffle = Store.order(Target.HOME) == "shuffle"
+        if (now - Store.long(Keys.last(target), 0L) < 1_500L) return
+        val shuffle = Store.order(target) == "shuffle"
         loader.execute {
-            val size = PhotoLists.get(context, Target.HOME).size
+            val size = PhotoLists.get(context, target).size
             Store.edit {
                 if (size >= 2) {
-                    val cur = Store.int(Keys.index(Target.HOME), 0).mod(size)
+                    val cur = Store.int(Keys.index(target), 0).mod(size)
                     val next = if (shuffle) {
                         var n: Int
                         do {
@@ -313,9 +324,9 @@ class PhotoRenderer(
                     } else {
                         (cur + 1) % size
                     }
-                    putInt(Keys.index(Target.HOME), next)
+                    putInt(Keys.index(target), next)
                 }
-                putLong(Keys.last(Target.HOME), now)
+                putLong(Keys.last(target), now)
             }
             if (size < 2) Store.log("Home: only $size photo, nothing to change to")
         }
@@ -336,7 +347,7 @@ class PhotoRenderer(
         val gen = ++loadGeneration
         val longSide = (max(sw, sh) * 1.25f).toInt()
         loader.execute {
-            val list = PhotoLists.get(context, Target.HOME)
+            val list = PhotoLists.get(context, target)
             if (list.isEmpty()) {
                 handler.post {
                     if (gen != loadGeneration) return@post
@@ -347,7 +358,7 @@ class PhotoRenderer(
                 }
                 return@execute
             }
-            val index = Store.int(Keys.index(Target.HOME), 0).mod(list.size)
+            val index = Store.int(Keys.index(target), 0).mod(list.size)
             val uri = list[index]
             if (!force && uri == shownUri) return@execute
             val crop = Store.crops()[uri]
@@ -370,12 +381,12 @@ class PhotoRenderer(
             failedInARow++
             if (live) {
                 Store.log("Home: couldn't open a photo ($reason), skipped")
-                if (failedInARow < size) Store.edit { putInt(Keys.index(Target.HOME), index + 1) }
+                if (failedInARow < size) Store.edit { putInt(Keys.index(target), index + 1) }
             }
             return
         }
         failedInARow = 0
-        if (live && shownUri != uri) Store.log("Home: photo ${index + 1} of $size")
+        if (live && shownUri != uri) Store.log("${if (target == Target.LOCK) "Lock" else "Home"}: photo ${index + 1} of $size")
         val old = current
         val animate = old != null && old.uri != uri && transition != "none" && visible
         previous = if (animate) old else null
@@ -407,9 +418,10 @@ class PhotoRenderer(
         handler.postDelayed(minuteRunnable, 60_000L - now % 60_000L + 200L)
     }
 
-    /** Widgets are for the Home screen only, so hide them while this wallpaper shows on the lock screen. */
+    /** Home widgets are hidden while this wallpaper is shown on the lock screen; the lock screen has its own set. */
     private fun showWidgets(): Boolean {
         if (!widgetsOn) return false
+        if (target == Target.LOCK) return true
         val onLock = flags() and WallpaperManager.FLAG_LOCK != 0
         return !(onLock && locked)
     }

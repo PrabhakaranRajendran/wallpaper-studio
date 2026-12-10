@@ -34,7 +34,7 @@ object Keys {
 
     const val HOME_TRANSITION = "home_transition" // fade | slide | zoom | none
     const val HOME_ON_UNLOCK = "home_on_unlock"
-    const val LOCK_MODE = "lock_mode"         // slideshow | off
+    const val LOCK_MODE = "lock_mode"         // slideshow (still photos) | live (3D live photos) | off
 
     const val CROPS = "crops"                 // JSON object: photo -> Crop
 
@@ -42,6 +42,13 @@ object Keys {
     const val GYRO_INTENSITY = "gyro_intensity"
     const val GYRO_SMOOTH = "gyro_smooth"
     const val GYRO_STYLE = "gyro_style"       // tilt | shift | zoom
+    const val HAPTIC_STRENGTH = "haptic_strength" // light | medium | strong
+
+    // 3D settings come in two sets: Home screen and Lock screen (live mode).
+    fun gyro(t: String) = if (t == "lock") "gyro_enabled_lock" else GYRO
+    fun gyroIntensity(t: String) = if (t == "lock") "gyro_intensity_lock" else GYRO_INTENSITY
+    fun gyroSmooth(t: String) = if (t == "lock") "gyro_smooth_lock" else GYRO_SMOOTH
+    fun gyroStyle(t: String) = if (t == "lock") "gyro_style_lock" else GYRO_STYLE
     const val RECENTER = "recenter"
 
 
@@ -180,10 +187,11 @@ object Store {
     fun fit(t: String) = string(Keys.fit(t), "smart")
     fun transition() = string(Keys.HOME_TRANSITION, "fade")
     fun lockMode() = string(Keys.LOCK_MODE, "off")
-    fun gyroOn() = bool(Keys.GYRO, true)
-    fun gyroIntensity() = float(Keys.GYRO_INTENSITY, 0.55f)
-    fun gyroSmooth() = float(Keys.GYRO_SMOOTH, 0.75f)
-    fun gyroStyle() = string(Keys.GYRO_STYLE, "tilt")
+    fun gyroOn(t: String = Target.HOME) = bool(Keys.gyro(t), true)
+    fun gyroIntensity(t: String = Target.HOME) = float(Keys.gyroIntensity(t), 0.55f)
+    fun gyroSmooth(t: String = Target.HOME) = float(Keys.gyroSmooth(t), 0.75f)
+    fun gyroStyle(t: String = Target.HOME) = string(Keys.gyroStyle(t), "tilt")
+    fun hapticStrength() = string(Keys.HAPTIC_STRENGTH, "medium")
     fun paused() = bool(Keys.PAUSED, false)
     fun palette() = string(Keys.PALETTE, "aqua")
     fun haptics() = bool(Keys.HAPTICS, true)

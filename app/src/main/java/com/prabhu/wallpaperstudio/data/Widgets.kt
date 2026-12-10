@@ -54,7 +54,7 @@ object Widgets {
     val TYPES = listOf("clock", "date", "battery", "weather", "text", "event")
 
     /** The lock screen picture is a still image, so only things that don't go stale are offered there. */
-    fun typesFor(target: String) = if (target == Target.LOCK) listOf("date", "text") else TYPES
+    fun typesFor(target: String, liveLock: Boolean) = if (target == Target.LOCK && !liveLock) LOCK_STILL else TYPES
 
     fun label(type: String) = when (type) {
         "clock" -> "Clock"
@@ -69,10 +69,17 @@ object Widgets {
     fun defaults(target: String = Target.HOME): List<WidgetItem> =
         (if (target == Target.LOCK) lockDefaults() else homeDefaults())
 
-    private fun lockDefaults(): List<WidgetItem> = listOf(
-        WidgetItem("date", on = false, font = "regular", size = 1f, y = 0.60f, style = "long"),
-        WidgetItem("text", on = false, font = "script", size = 1.2f, y = 0.72f, text = "Have a great day"),
-    )
+    /** Lock screen: everything is available in live mode; the still picture only gets the date and text. */
+    private fun lockDefaults(): List<WidgetItem> = homeDefaults().map {
+        when (it.type) {
+            "date" -> it.copy(on = false, y = 0.60f, style = "long")
+            "text" -> it.copy(on = false, y = 0.72f, text = "Have a great day")
+            else -> it.copy(on = false)
+        }
+    }
+
+    /** The only items that make sense on a still picture (they don't go stale). */
+    val LOCK_STILL = listOf("date", "text")
 
     private fun homeDefaults(): List<WidgetItem> = listOf(
         WidgetItem("clock", on = false, font = "thin", size = 1f, y = 0.16f, style = "big"),
