@@ -186,7 +186,7 @@ object Store {
     fun order(t: String) = string(Keys.order(t), "shuffle")
     fun fit(t: String) = string(Keys.fit(t), "smart")
     fun transition() = string(Keys.HOME_TRANSITION, "fade")
-    fun lockMode() = string(Keys.LOCK_MODE, "off")
+    fun lockMode() = string(Keys.LOCK_MODE, "off").let { if (it == "live") "slideshow" else it }  // live lock wallpapers are blocked by OnePlus
     fun gyroOn(t: String = Target.HOME) = bool(Keys.gyro(t), true)
     fun gyroIntensity(t: String = Target.HOME) = float(Keys.gyroIntensity(t), 0.55f)
     fun gyroSmooth(t: String = Target.HOME) = float(Keys.gyroSmooth(t), 0.75f)
