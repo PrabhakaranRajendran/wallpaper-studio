@@ -190,7 +190,7 @@ fun LockScreenTab(onCrop: (String) -> Unit) {
     if (confirmLive) {
         ConfirmDialog(
             title = "Set as lock wallpaper",
-            message = "Android will show a preview. Tap \"Set wallpaper\", then choose \"Lock screen\" (or \"Home and lock screens\").\n\nSome phones, including some OnePlus, keep their own lock picture. If the banner here doesn't turn green, switch to \"Still photo\".",
+            message = "Android will show a preview. Tap \"Set wallpaper\", then choose \"Home and lock screens\" (choosing \"Lock screen\" alone may be refused by your phone).\n\nSome phones, including some OnePlus, keep their own lock picture. If the banner here doesn't turn green, switch to \"Still photo\".",
             confirm = "Continue",
             onConfirm = {
                 confirmLive = false
