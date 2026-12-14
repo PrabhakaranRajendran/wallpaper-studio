@@ -66,7 +66,7 @@ fun LockScreenTab(onCrop: (String) -> Unit) {
     ) {
         ScreenTitle("Lock screen", "What you see before you unlock")
 
-        val live = false
+        val live = mode == "live"
         val still = mode == "slideshow"
         val liveRunning = live && Store.bool(Keys.ACTIVE_PHOTO_LOCK, false)
         val active = (still && last > 0) || liveRunning
@@ -92,7 +92,7 @@ fun LockScreenTab(onCrop: (String) -> Unit) {
         SettingCard(Modifier.padding(top = 10.dp)) {
             SwitchRow(
                 "Change my lock screen automatically",
-                "A new still photo is set when you lock the phone, with your text and date on it.",
+                "Uses the photos from the lock album below.",
                 mode != "off",
             ) { on ->
                 save(if (on) "Lock screen on" else "Lock screen off") {
@@ -102,6 +102,20 @@ fun LockScreenTab(onCrop: (String) -> Unit) {
                 if (on) LockChanger.changeAsync(context, "slideshow turned on")
             }
             if (mode != "off") {
+                RadioCards(
+                    listOf(
+                        Triple("slideshow", "Still photo", "A normal picture that changes each time you lock. Works on every phone."),
+                        Triple("live", "Live photo with 3D", "Photos move with your phone (gyro), like the Home screen. Needs Wallpaper Studio as the lock wallpaper, and some phones don't allow that."),
+                    ),
+                    mode,
+                ) { v ->
+                    if (v == mode) return@RadioCards
+                    save(if (v == "live") "Live 3D lock screen chosen" else "Still photo lock screen chosen") {
+                        Store.edit { putString(Keys.LOCK_MODE, v) }
+                    }
+                    LockWorker.schedule(context)
+                    if (v == "slideshow") LockChanger.changeAsync(context, "still photos chosen") else confirmLive = true
+                }
                 val count = remember(Store.tick.intValue) { PhotoLists.get(context, Target.LOCK).size }
                 SummaryLine("Photos", "$count")
                 SummaryLine("Changes", if (Store.interval(Target.LOCK) <= 0) "every time you lock" else "every ${intervalLabel(Store.interval(Target.LOCK))}")
